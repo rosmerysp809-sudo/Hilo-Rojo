@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nuestro hilo rojo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: radial-gradient(circle at 55% 45%, #3a0610 0%, #140206 55%, #070002 100%);
+            color: #fff;
+            font-family: 'Montserrat', sans-serif;
+            min-height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            touch-action: none;
+        }
+
+        .hud {
+            position: fixed;
+            top: 26px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            z-index: 4;
+            pointer-events: none;
+            padding: 0 20px;
+        }
+
+        .frase {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(1.65rem, 4.2vw, 2.75rem);
+            font-style: italic;
+            color: #ffe8ed;
+            text-shadow: 0 0 18px rgba(255, 32, 74, 0.85);
+            transition: opacity 0.25s ease;
+        }
+
+        .sub {
+            margin-top: 6px;
+            font-size: 0.85rem;
+            letter-spacing: 0.06em;
+            color: rgba(255, 205, 215, 0.82);
+            transition: opacity 0.25s ease;
+        }
+
+        .escena-pergamino {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(8, 1, 3, 0.65);
+            backdrop-filter: blur(4px);
+        }
+
+            .escena-pergamino.activa {
+                display: flex;
+            }
+
+        .pergamino-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+            .pergamino-wrapper.vibrando {
+                animation: vibrarPergamino 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+            }
+
+        @keyframes vibrarPergamino {
+            0% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+
+            15% {
+                transform: translate(-5px, 2px) rotate(-1deg);
+            }
+
+            30% {
+                transform: translate(5px, -2px) rotate(1deg);
+            }
+
+            45% {
+                transform: translate(-4px, -1px) rotate(-0.7deg);
+            }
+
+            60% {
+                transform: translate(4px, 2px) rotate(0.7deg);
+            }
+
+            75% {
+                transform: translate(-2px, 1px) rotate(-0.4deg);
+            }
+
+            90% {
+                transform: translate(2px, -1px) rotate(0.4deg);
+            }
+
+            100% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+        }
+
+        .rodillo {
+            width: 104%;
+            height: 24px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #b88c52 0%, #f7e4c1 22%, #dfb982 50%, #f7e4c1 78%, #ad8147 100%);
+            box-shadow: 0 7px 18px rgba(0, 0, 0, 0.7), inset 0 2px 4px rgba(255, 255, 255, 0.75);
+            position: relative;
+            z-index: 5;
+        }
+
+            .rodillo.inferior {
+                margin-top: -3px;
+                z-index: 3;
+            }
+
+        /* Hilos rojos que envuelven el pergamino cerrado */
+        .envoltura-hilo {
+            position: absolute;
+            top: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 106%;
+            height: 54px;
+            z-index: 8;
+            pointer-events: none;
+            transition: opacity 0.45s ease, transform 0.55s ease;
+        }
+
+            .envoltura-hilo.desenvuelta {
+                opacity: 0;
+                transform: translateX(-50%) scaleY(0.2);
+            }
+
+        .hilo-vuelta {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #a3001b, #ff1e42 25%, #ff8da1 50%, #ff1e42 75%, #a3001b);
+            box-shadow: 0 0 14px rgba(255, 30, 66, 0.9);
+        }
+
+            .hilo-vuelta.v1 {
+                top: 8px;
+                transform: rotate(-2.5deg);
+            }
+
+            .hilo-vuelta.v2 {
+                top: 23px;
+                transform: rotate(2deg);
+                height: 6px;
+            }
+
+            .hilo-vuelta.v3 {
+                top: 39px;
+                transform: rotate(-2deg);
+            }
+
+        .cuerpo-carta {
+            width: 100%;
+            max-height: 0px;
+            overflow: hidden;
+            background: linear-gradient(180deg, #fcf4e6 0%, #f3e0bf 100%);
+            color: #36160f;
+            box-shadow: 0 22px 60px rgba(0, 0, 0, 0.8), inset 0 0 36px rgba(155, 102, 48, 0.25);
+            transition: max-height 1.15s cubic-bezier(0.22, 1, 0.36, 1), padding 0.8s ease;
+            padding: 0 28px;
+            z-index: 2;
+            position: relative;
+        }
+
+            .cuerpo-carta.abierta {
+                max-height: 560px;
+                padding: 26px 28px 22px;
+            }
+
+        .carta-titulo {
+            font-family: 'Alex Brush', cursive;
+            font-size: 2.55rem;
+            color: #b5122c;
+            margin-bottom: 10px;
+            min-height: 2.8rem;
+            line-height: 1.15;
+        }
+
+        .carta-texto {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.3rem;
+            line-height: 1.52;
+            color: #381710;
+            white-space: pre-line;
+            min-height: 210px;
+        }
+
+        .carta-pie {
+            margin-top: 14px;
+            font-family: 'Alex Brush', cursive;
+            font-size: 1.95rem;
+            color: #a81028;
+            text-align: right;
+            opacity: 0;
+            transition: opacity 0.75s ease;
+        }
+
+            .carta-pie.visible {
+                opacity: 1;
+            }
+
+        .lazo-contenedor {
+            position: absolute;
+            top: 23px;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 15;
+            display: flex;
+            align-items: center;
+            cursor: grab;
+            touch-action: none;
+            transition: opacity 0.4s ease, transform 0.3s ease;
+        }
+
+            .lazo-contenedor:active {
+                cursor: grabbing;
+            }
+
+            .lazo-contenedor.desatado {
+                opacity: 0;
+                pointer-events: none;
+                transform: translate(135px, -50%) scale(0.82);
+            }
+
+        .nudo-lazo {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #ff859d, #d90429 70%, #7a0016 100%);
+            box-shadow: 0 0 18px rgba(255, 29, 72, 0.9);
+            position: relative;
+            z-index: 3;
+        }
+
+        .oreja-lazo {
+            position: absolute;
+            top: 50%;
+            width: 34px;
+            height: 21px;
+            border: 4px solid #ff1e42;
+            border-radius: 50%;
+            box-shadow: 0 0 14px rgba(255, 30, 66, 0.75);
+        }
+
+            .oreja-lazo.izq {
+                left: -26px;
+                transform: translateY(-50%) rotate(18deg);
+            }
+
+            .oreja-lazo.der {
+                right: -26px;
+                transform: translateY(-50%) rotate(-18deg);
+            }
+
+        .cola-hilo {
+            height: 4px;
+            width: 120px;
+            background: linear-gradient(90deg, #ff1e42, #ff7a93);
+            box-shadow: 0 0 14px rgba(255, 30, 66, 0.9);
+            border-radius: 999px;
+            position: relative;
+            margin-left: -2px;
+        }
+
+            .cola-hilo::after {
+                content: '→';
+                position: absolute;
+                right: -22px;
+                top: 50%;
+                transform: translateY(-54%);
+                color: #ffe0e6;
+                font-size: 1.15rem;
+                text-shadow: 0 0 10px #ff1e42;
+                animation: pulsarFlecha 1.2s infinite ease-in-out;
+            }
+
+        @keyframes pulsarFlecha {
+            0%, 100% {
+                transform: translate(0, -54%);
+                opacity: 0.7;
+            }
+
+            50% {
+                transform: translate(6px, -54%);
+                opacity: 1;
+            }
+        }
+
+        .btn-reiniciar {
+            margin-top: 14px;
+            background: rgba(255, 30, 66, 0.18);
+            border: 1px solid rgba(255, 115, 140, 0.7);
+            color: #ffe8ed;
+            padding: 8px 20px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.6s ease, background 0.25s ease;
+        }
+
+            .btn-reiniciar.visible {
+                opacity: 1;
+                pointer-events: auto;
+            }
+
+            .btn-reiniciar:hover {
+                background: rgba(255, 30, 66, 0.36);
+            }
+    </style>
+</head>
+<body>
+    <canvas id="lienzo"></canvas>
+
+    <div class="hud">
+        <div id="frase" class="frase">Dicen que un hilo rojo une a dos personas.</div>
+        <div id="sub" class="sub">Mueve o arrastra el dedo</div>
+    </div>
+
+    <div id="escenaPergamino" class="escena-pergamino">
+        <div id="pergaminoWrapper" class="pergamino-wrapper">
+            <div class="rodillo"></div>
+
+            <!-- Hilos rojos envolviendo el pergamino -->
+            <div id="envolturaHilo" class="envoltura-hilo">
+                <div class="hilo-vuelta v1"></div>
+                <div class="hilo-vuelta v2"></div>
+                <div class="hilo-vuelta v3"></div>
+            </div>
+
+            <div id="cuerpoCarta" class="cuerpo-carta">
+                <div id="cartaTitulo" class="carta-titulo"></div>
+                <div id="cartaTexto" class="carta-texto"></div>
+                <div id="cartaPie" class="carta-pie">Tu Monitaaaa💗</div>
+            </div>
+
+            <div class="rodillo inferior"></div>
+
+            <div id="lazoArrastrable" class="lazo-contenedor" title="Jala el hilo">
+                <div class="oreja-lazo izq"></div>
+                <div class="nudo-lazo"></div>
+                <div class="oreja-lazo der"></div>
+                <div id="colaHilo" class="cola-hilo"></div>
+            </div>
+
+            <button id="btnReiniciar" class="btn-reiniciar">Volver a empezar</button>
+        </div>
+    </div>
+
+    <script>
+                const canvas = document.getElementById('lienzo');
+                const ctx = canvas.getContext('2d');
+                const fraseEl = document.getElementById('frase');
+                const subEl = document.getElementById('sub');
+
+                const escenaPergamino = document.getElementById('escenaPergamino');
+                const pergaminoWrapper = document.getElementById('pergaminoWrapper');
+                const envolturaHilo = document.getElementById('envolturaHilo');
+                const cuerpoCarta = document.getElementById('cuerpoCarta');
+                const cartaTituloEl = document.getElementById('cartaTitulo');
+                const cartaTextoEl = document.getElementById('cartaTexto');
+                const cartaPieEl = document.getElementById('cartaPie');
+                const lazoArrastrable = document.getElementById('lazoArrastrable');
+                const colaHilo = document.getElementById('colaHilo');
+                const btnReiniciar = document.getElementById('btnReiniciar');
+
+                let fase = 'hilo';
+                let puntos = [];
+                const maxPuntos = 140;
+                let distanciaRecorrida = 0;
+                let ultimoPos = null;
+                let trazosCaligrafia = [];
+                let puntosAnimados = [];
+                let indicePuntoActual = 0;
+                let chispas = [];
+
+                function ajustarTamano() {
+                    canvas.width = window.innerWidth || document.documentElement.clientWidth;
+                    canvas.height = window.innerHeight || document.documentElement.clientHeight;
+                    if (fase === 'mi_amor') {
+                        muestrearCaligrafiaMiAmor();
+                    }
+                }
+                ajustarTamano();
+                window.addEventListener('resize', ajustarTamano);
+
+                const etapas = [
+                    { minDist: 0, texto: 'Dicen que un hilo rojo une a dos personas.' },
+                    { minDist: 200, texto: 'Se puede enredar.' },
+                    { minDist: 550, texto: 'Se puede estirar.' },
+                    { minDist: 950, texto: 'Pero nunca romper.' }
+                ];
+                let indiceEtapa = 0;
+
+                function cambiarFrase(nuevoTexto) {
+                    if (fraseEl.textContent === nuevoTexto) return;
+                    fraseEl.style.opacity = 0;
+                    setTimeout(() => {
+                        fraseEl.textContent = nuevoTexto;
+                        fraseEl.style.opacity = 1;
+                    }, 140);
+                }
+
+                function muestrearCaligrafiaMiAmor() {
+                    const off = document.createElement('canvas');
+                    const w = Math.min(680, Math.max(320, Math.floor(canvas.width * 0.75)));
+                    const h = Math.min(240, Math.max(130, Math.floor(canvas.height * 0.28)));
+                    off.width = w;
+                    off.height = h;
+                    const octx = off.getContext('2d');
+
+                    const fontSize = Math.floor(Math.min(w * 0.24, h * 0.68));
+                    octx.clearRect(0, 0, w, h);
+                    octx.fillStyle = '#ffffff';
+                    octx.textAlign = 'center';
+                    octx.textBaseline = 'middle';
+                    octx.font = `italic ${fontSize}px 'Alex Brush', cursive`;
+                    octx.fillText('Mi amor', w / 2, h / 2 + 4);
+
+                    const img = octx.getImageData(0, 0, w, h).data;
+                    const candidatos = [];
+                    const paso = 3;
+
+                    for (let y = 0; y < h; y += paso) {
+                        for (let x = 0; x < w; x += paso) {
+                            const idx = (y * w + x) * 4;
+                            if (img[idx + 3] > 120) {
+                                candidatos.push({
+                                    x: canvas.width / 2 - w / 2 + x,
+                                    y: canvas.height / 2 - h / 2 + y,
+                                    visitado: false
+                                });
+                            }
+                        }
+                    }
+
+                    const ruta = [];
+                    if (candidatos.length > 0) {
+                        let actualIdx = 0;
+                        let mejorScore = Infinity;
+                        for (let i = 0; i < candidatos.length; i++) {
+                            const score = candidatos[i].x * 1.4 - candidatos[i].y * 0.4;
+                            if (score < mejorScore) {
+                                mejorScore = score;
+                                actualIdx = i;
+                            }
+                        }
+
+                        let actual = candidatos[actualIdx];
+                        actual.visitado = true;
+                        ruta.push({ x: actual.x, y: actual.y });
+
+                        for (let step = 1; step < candidatos.length; step++) {
+                            let masCercano = -1;
+                            let menorDist = Infinity;
+                            for (let i = 0; i < candidatos.length; i++) {
+                                if (!candidatos[i].visitado) {
+                                    const dx = candidatos[i].x - actual.x;
+                                    const dy = candidatos[i].y - actual.y;
+                                    const d = dx * dx + dy * dy;
+                                    if (d < menorDist) {
+                                        menorDist = d;
+                                        masCercano = i;
+                                    }
+                                }
+                            }
+                            if (masCercano === -1) break;
+                            actual = candidatos[masCercano];
+                            actual.visitado = true;
+                            ruta.push({ x: actual.x, y: actual.y });
+                        }
+                    }
+
+                    trazosCaligrafia = ruta;
+                }
+
+                function crearChispa(x, y) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const vel = 0.6 + Math.random() * 2.2;
+                    chispas.push({
+                        x,
+                        y,
+                        vx: Math.cos(ang) * vel,
+                        vy: Math.sin(ang) * vel - 0.5,
+                        vida: 1,
+                        tam: 1.5 + Math.random() * 2.2
+                    });
+                }
+
+                function iniciarAnimacionMiAmor() {
+                    fase = 'mi_amor';
+                    muestrearCaligrafiaMiAmor();
+                    puntosAnimados = [];
+                    indicePuntoActual = 0;
+                    cambiarFrase('Siempre voy a  buscar la forma de llegar ti.');
+                    subEl.style.opacity = 0;
+
+                    const intervalo = setInterval(() => {
+                        if (indicePuntoActual < trazosCaligrafia.length) {
+                            const lote = Math.max(4, Math.floor(trazosCaligrafia.length / 85));
+                            for (let k = 0; k < lote && indicePuntoActual < trazosCaligrafia.length; k++) {
+                                const pt = trazosCaligrafia[indicePuntoActual];
+                                puntosAnimados.push({
+                                    baseX: pt.x,
+                                    baseY: pt.y,
+                                    fase: Math.random() * Math.PI * 2
+                                });
+                                if (Math.random() < 0.35) {
+                                    crearChispa(pt.x, pt.y);
+                                }
+                                indicePuntoActual++;
+                            }
+                        } else {
+                            clearInterval(intervalo);
+                            setTimeout(() => {
+                                mostrarPergaminoConLazo();
+                            }, 1400);
+                        }
+                    }, 16);
+                }
+
+                function registrarMovimiento(x, y) {
+                    if (fase !== 'hilo') return;
+                    const pos = { x, y };
+
+                    if (ultimoPos) {
+                        const dist = Math.hypot(pos.x - ultimoPos.x, pos.y - ultimoPos.y);
+                        distanciaRecorrida += dist;
+
+                        for (let i = etapas.length - 1; i >= 0; i--) {
+                            if (distanciaRecorrida >= etapas[i].minDist) {
+                                if (i !== indiceEtapa) {
+                                    indiceEtapa = i;
+                                    cambiarFrase(etapas[i].texto);
+                                }
+                                break;
+                            }
+                        }
+
+                        if (distanciaRecorrida >= 1350) {
+                            iniciarAnimacionMiAmor();
+                            return;
+                        }
+                    }
+
+                    ultimoPos = pos;
+                    puntos.push({ x: pos.x, y: pos.y });
+                    if (puntos.length > maxPuntos) {
+                        puntos.shift();
+                    }
+                    if (Math.random() < 0.25) {
+                        crearChispa(pos.x, pos.y);
+                    }
+                }
+
+                window.addEventListener('pointermove', (e) => {
+                    registrarMovimiento(e.clientX, e.clientY);
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    registrarMovimiento(e.clientX, e.clientY);
+                });
+
+                window.addEventListener('touchmove', (e) => {
+                    if (e.touches && e.touches.length > 0) {
+                        registrarMovimiento(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                }, { passive: true });
+
+                const tituloCarta = 'Mi beby';
+                const cuerpoTextoCarta =
+                    'No sé cuántas vueltas dio este hilo antes de que por fin nos encontráramos. Se enredó en lugares que no eran precisamente los mejores para nosotras, se estiró más de lo que pensamos que aguantaría o se podia.\n\nPero nunca se rompió, y ahora entiendo por qué: siempre tuvo un extremo atado a ti.\n\nSi alguna vez nos enredamos, aquí estaré, deshaciendo el nudo contigo aunque en algun momento se vea como si es imposible deseredarlo.';
+
+                let jalandoLazo = false;
+                let inicioX = 0;
+                let desplazamientoActual = 0;
+                let cartaYaAbierta = false;
+
+                function activarVibracionApertura() {
+                    pergaminoWrapper.classList.remove('vibrando');
+                    void pergaminoWrapper.offsetWidth;
+                    pergaminoWrapper.classList.add('vibrando');
+
+                    if (navigator.vibrate) {
+                        navigator.vibrate([45, 25, 60, 20, 40]);
+                    }
+                }
+
+                function mostrarPergaminoConLazo() {
+                    fase = 'pergamino';
+                    cambiarFrase('Jala el hilo');
+                    subEl.textContent = 'Arrastra el hilo rojo hacia la derecha para desatar el pergamino';
+                    subEl.style.opacity = 1;
+
+                    cartaYaAbierta = false;
+                    desplazamientoActual = 0;
+                    cartaTituloEl.textContent = '';
+                    cartaTextoEl.textContent = '';
+                    cartaPieEl.classList.remove('visible');
+                    btnReiniciar.classList.remove('visible');
+                    cuerpoCarta.classList.remove('abierta');
+                    envolturaHilo.classList.remove('desenvuelta');
+                    lazoArrastrable.classList.remove('desatado');
+                    lazoArrastrable.style.transform = 'translate(-50%, -50%)';
+                    colaHilo.style.width = '120px';
+
+                    escenaPergamino.classList.add('activa');
+                }
+
+                function iniciarJale(e) {
+                    if (cartaYaAbierta) return;
+                    jalandoLazo = true;
+                    inicioX = e.touches ? e.touches[0].clientX : e.clientX;
+                }
+
+                function moverJale(e) {
+                    if (!jalandoLazo || cartaYaAbierta) return;
+                    const actualX = e.touches ? e.touches[0].clientX : e.clientX;
+                    const dx = Math.max(0, actualX - inicioX);
+                    desplazamientoActual = dx;
+
+                    const nuevoAncho = Math.min(265, 120 + dx * 0.85);
+                    colaHilo.style.width = `${nuevoAncho}px`;
+                    lazoArrastrable.style.transform = `translate(calc(-50% + ${dx * 0.45}px), -50%)`;
+
+                    // Afloja ligeramente el hilo envolvente mientras se jala
+                    const opacidadHilo = Math.max(0.25, 1 - dx / 130);
+                    envolturaHilo.style.opacity = opacidadHilo;
+
+                    if (dx >= 90) {
+                        jalandoLazo = false;
+                        desatarYDesplegarCarta();
+                    }
+                }
+
+                function terminarJale() {
+                    if (!jalandoLazo || cartaYaAbierta) return;
+                    jalandoLazo = false;
+                    if (desplazamientoActual < 90) {
+                        colaHilo.style.width = '120px';
+                        lazoArrastrable.style.transform = 'translate(-50%, -50%)';
+                        envolturaHilo.style.opacity = 1;
+                    }
+                }
+
+                lazoArrastrable.addEventListener('pointerdown', iniciarJale);
+                lazoArrastrable.addEventListener('mousedown', iniciarJale);
+                lazoArrastrable.addEventListener('touchstart', iniciarJale, { passive: true });
+
+                window.addEventListener('pointermove', moverJale);
+                window.addEventListener('mousemove', moverJale);
+                window.addEventListener('touchmove', moverJale, { passive: true });
+
+                window.addEventListener('pointerup', terminarJale);
+                window.addEventListener('mouseup', terminarJale);
+                window.addEventListener('touchend', terminarJale);
+
+                function desatarYDesplegarCarta() {
+                    cartaYaAbierta = true;
+                    lazoArrastrable.classList.add('desatado');
+                    envolturaHilo.style.opacity = '';
+                    envolturaHilo.classList.add('desenvuelta');
+                    cambiarFrase('Siempre voy a  buscar la forma de llegar ti.');
+                    subEl.style.opacity = 0;
+
+                    setTimeout(() => {
+                        activarVibracionApertura();
+                        cuerpoCarta.classList.add('abierta');
+                    }, 220);
+
+                    setTimeout(() => {
+                        escribirTexto(tituloCarta, cartaTituloEl, 55, () => {
+                            escribirTexto(cuerpoTextoCarta, cartaTextoEl, 22, () => {
+                                cartaPieEl.classList.add('visible');
+                                btnReiniciar.classList.add('visible');
+                            });
+                        });
+                    }, 780);
+                }
+
+                function escribirTexto(texto, elemento, velocidad, alTerminar) {
+                    let i = 0;
+                    elemento.textContent = '';
+                    const timer = setInterval(() => {
+                        elemento.textContent += texto.charAt(i);
+                        i++;
+                        if (i >= texto.length) {
+                            clearInterval(timer);
+                            if (alTerminar) alTerminar();
+                        }
+                    }, velocidad);
+                }
+
+                btnReiniciar.addEventListener('click', () => {
+                    escenaPergamino.classList.remove('activa');
+                    puntos = [];
+                    puntosAnimados = [];
+                    chispas = [];
+                    distanciaRecorrida = 0;
+                    ultimoPos = null;
+                    indiceEtapa = 0;
+                    indicePuntoActual = 0;
+                    fase = 'hilo';
+                    subEl.textContent = 'Mueve o arrastra el dedo';
+                    subEl.style.opacity = 1;
+                    cambiarFrase(etapas[0].texto);
+                });
+
+                function animar() {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    const ahora = Date.now() * 0.005;
+
+                    if (fase === 'hilo' && puntos.length > 1) {
+                        for (let i = 0; i < puntos.length; i++) {
+                            puntos[i].x += Math.sin(ahora + i * 0.35) * 0.2;
+                            puntos[i].y += Math.cos(ahora + i * 0.35) * 0.2;
+                        }
+
+                        ctx.save();
+                        ctx.lineCap = 'round';
+                        ctx.lineJoin = 'round';
+
+                        ctx.beginPath();
+                        ctx.moveTo(puntos[0].x, puntos[0].y);
+                        for (let i = 1; i < puntos.length; i++) {
+                            ctx.lineTo(puntos[i].x, puntos[i].y);
+                        }
+                        ctx.strokeStyle = 'rgba(255, 25, 65, 0.38)';
+                        ctx.lineWidth = 14;
+                        ctx.shadowColor = '#ff1e42';
+                        ctx.shadowBlur = 24;
+                        ctx.stroke();
+
+                        ctx.beginPath();
+                        ctx.moveTo(puntos[0].x, puntos[0].y);
+                        for (let i = 1; i < puntos.length; i++) {
+                            ctx.lineTo(puntos[i].x, puntos[i].y);
+                        }
+                        ctx.strokeStyle = '#ff385c';
+                        ctx.lineWidth = 3.5;
+                        ctx.stroke();
+
+                        const ultimo = puntos[puntos.length - 1];
+                        ctx.beginPath();
+                        ctx.arc(ultimo.x, ultimo.y, 6, 0, Math.PI * 2);
+                        ctx.fillStyle = '#ffe0e6';
+                        ctx.fill();
+                        ctx.restore();
+                    }
+
+                    if (fase === 'mi_amor') {
+                        ctx.save();
+                        ctx.shadowColor = '#ff1e42';
+                        ctx.shadowBlur = 16;
+
+                        for (let i = 0; i < puntosAnimados.length; i++) {
+                            const p = puntosAnimados[i];
+                            const vibX = Math.sin(ahora * 1.4 + p.fase) * 1.1;
+                            const vibY = Math.cos(ahora * 1.6 + p.fase) * 1.1;
+
+                            ctx.beginPath();
+                            ctx.arc(p.baseX + vibX, p.baseY + vibY, 2.3, 0, Math.PI * 2);
+                            ctx.fillStyle = '#ff2a52';
+                            ctx.fill();
+                        }
+
+                        if (indicePuntoActual > 0 && indicePuntoActual < trazosCaligrafia.length) {
+                            const punta = trazosCaligrafia[indicePuntoActual - 1];
+                            ctx.beginPath();
+                            ctx.arc(punta.x, punta.y, 5.5, 0, Math.PI * 2);
+                            ctx.fillStyle = '#fff0f3';
+                            ctx.shadowBlur = 26;
+                            ctx.fill();
+                        }
+
+                        ctx.restore();
+                    }
+
+                    for (let i = chispas.length - 1; i >= 0; i--) {
+                        const c = chispas[i];
+                        c.x += c.vx;
+                        c.y += c.vy;
+                        c.vida -= 0.025;
+                        if (c.vida <= 0) {
+                            chispas.splice(i, 1);
+                            continue;
+                        }
+                        ctx.beginPath();
+                        ctx.arc(c.x, c.y, c.tam * c.vida, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(255, 90, 120, ${c.vida})`;
+                        ctx.fill();
+                    }
+
+                    requestAnimationFrame(animar);
+                }
+
+                animar();
+    </script>
+</body>
+</html>
